@@ -1,0 +1,16 @@
+<section id="cod-carrera" data-transition="fade" style="background:#1F2A44;color:#F7F5EF;font-family:'Nunito Sans', Arial, sans-serif;padding:96px 110px 120px 110px;display:flex;flex-direction:column;gap:34px"><p style="font-size:24px;font-weight:700;color:#5EEAD4;letter-spacing:2px;text-transform:uppercase;margin:0">5 · threading</p><h2 style="font-family:'Domine', Georgia, serif;font-size:54px;font-weight:700;line-height:1.15;margin:0;color:#F7F5EF">El peligro de compartir: condición de carrera</h2><div style="display:flex;gap:44px;align-items:flex-start"><div style="flex:1.35;min-width:0"><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:24px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#F7F5EF">import threading
+import time
+
+saldo = 0
+
+def ingresar():
+    global saldo
+    for _ in range(1000):
+        actual = saldo         # 1. leo el saldo
+        time.sleep(0)          #    (aquí puedo perder el turno)
+        saldo = actual + 1     # 2. escribo el saldo + 1
+
+hilos = [threading.Thread(target=ingresar) for _ in range(4)]
+for h in hilos: h.start()
+for h in hilos: h.join()
+print(&quot;esperado 4000 · obtenido&quot;, saldo)</pre></div><div style="flex:1;display:flex;flex-direction:column;gap:22px;min-width:0"><p style="font-size:20px;font-weight:700;color:#5EEAD4;letter-spacing:2px;margin:0">SALIDA REAL</p><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:24px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#86EFAC;margin-top:-12px">esperado 4000 · obtenido 1000</pre><div style="display:flex;flex-direction:column;gap:14px"><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Dos hilos leen el <b style='color:#FFFFFF'>mismo</b> saldo, suman 1 y escriben: un ingreso se pierde.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>sleep(0)</b> solo hace que se vea siempre; en la vida real pasa de vez en cuando, que es peor.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Fichero: <b style='color:#FFFFFF'>ejemplos/06_condicion_de_carrera.py</b></p></div></div></div><p style="position:absolute;left:110px;bottom:46px;width:1700px;font-size:22px;color:#C9D3E3;margin:0">0 · 5 · threading</p></section>

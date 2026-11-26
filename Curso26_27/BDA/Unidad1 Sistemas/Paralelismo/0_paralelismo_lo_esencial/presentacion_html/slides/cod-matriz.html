@@ -1,0 +1,26 @@
+<section id="cod-matriz" data-transition="fade" style="background:#1F2A44;color:#F7F5EF;font-family:'Nunito Sans', Arial, sans-serif;padding:96px 110px 120px 110px;display:flex;flex-direction:column;gap:34px"><p style="font-size:24px;font-weight:700;color:#5EEAD4;letter-spacing:2px;text-transform:uppercase;margin:0">4 · El GIL</p><h2 style="font-family:'Domine', Georgia, serif;font-size:54px;font-weight:700;line-height:1.15;margin:0;color:#F7F5EF">Hay hilos; lo que no hay es cálculo en paralelo</h2><div style="display:flex;gap:44px;align-items:flex-start"><div style="flex:1.35;min-width:0"><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:20px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#F7F5EF">import time
+from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+
+def esperar(_):
+    time.sleep(1)                      # suelta el GIL mientras espera
+
+def calcular(_):
+    return sum(i * i for i in range(5_000_000))
+
+def medir(tarea, Ejecutor=None):
+    t0 = time.perf_counter()
+    if Ejecutor is None:
+        for x in range(4):
+            tarea(x)
+    else:
+        with Ejecutor(max_workers=4) as ex:
+            list(ex.map(tarea, range(4)))
+    return time.perf_counter() - t0
+
+if __name__ == &quot;__main__&quot;:
+    print(&quot;4 tareas     una a una  4 hilos  4 procesos&quot;)
+    for tarea in (esperar, calcular):
+        t = [medir(tarea), medir(tarea, ThreadPoolExecutor), medir(tarea, ProcessPoolExecutor)]
+        print(f&quot;{tarea.__name__:9} &quot; + &quot;&quot;.join(f&quot;{x:9.2f} s&quot; for x in t))</pre></div><div style="flex:1;display:flex;flex-direction:column;gap:22px;min-width:0"><p style="font-size:20px;font-weight:700;color:#5EEAD4;letter-spacing:2px;margin:0">SALIDA REAL</p><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:20px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#86EFAC;margin-top:-12px">4 tareas     una a una  4 hilos  4 procesos
+esperar        4.00 s     1.00 s     1.07 s
+calcular       0.69 s     2.17 s     0.18 s</pre><div style="display:flex;flex-direction:column;gap:14px"><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>Esperar:</b> los 4 hilos tardan lo que tarda uno, porque mientras esperan sueltan el GIL.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>Calcular:</b> los hilos no ganan nada (el GIL); los procesos sí, cada uno con su GIL y su núcleo.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Por eso «en Python no hay hilos» no es correcto: hay hilos y funcionan. Lo que el GIL impide es que <b style='color:#FFFFFF'>dos hilos calculen Python a la vez</b>.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Fichero: <b style='color:#FFFFFF'>ejemplos/04b_esperar_o_calcular.py</b></p></div></div></div><p style="position:absolute;left:110px;bottom:46px;width:1700px;font-size:22px;color:#C9D3E3;margin:0">0 · 4 · El GIL</p></section>

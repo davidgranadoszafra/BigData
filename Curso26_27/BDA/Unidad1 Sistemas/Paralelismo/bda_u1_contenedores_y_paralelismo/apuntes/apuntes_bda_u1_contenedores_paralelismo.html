@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Apuntes Oficiales: Contenedores, Paralelismo, Ingesta Masiva y Stress Testing — BDA (5075)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+    @page {
+      size: A4 portrait;
+      margin: 15mm 15mm 15mm 15mm;
+      @bottom-right {
+        content: counter(page);
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 10pt;
+      line-height: 1.55;
+      color: #0f172a;
+      background: #ffffff;
+    }
+
+    /* PORTADA */
+    .portada {
+      page-break-after: always;
+      height: 250mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 3px solid #0284c7;
+      border-radius: 8px;
+      padding: 40px;
+      background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 60%);
+    }
+
+    .portada-header {
+      border-bottom: 2px solid #0284c7;
+      padding-bottom: 15px;
+    }
+
+    .portada-header h3 {
+      font-size: 13pt;
+      color: #0369a1;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .portada-header p {
+      font-size: 10pt;
+      color: #64748b;
+    }
+
+    .portada-body {
+      margin: auto 0;
+    }
+
+    .portada-body h1 {
+      font-size: 24pt;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.25;
+      margin-bottom: 16px;
+    }
+
+    .portada-body .subtitulo {
+      font-size: 13pt;
+      color: #475569;
+      line-height: 1.4;
+      margin-bottom: 24px;
+    }
+
+    .portada-badges {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge-pill {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 9pt;
+      font-weight: 600;
+    }
+
+    .portada-footer {
+      border-top: 1px solid #cbd5e1;
+      padding-top: 15px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 9pt;
+      color: #64748b;
+    }
+
+    /* CONTENIDO */
+    .documento { padding: 10px 0; }
+
+    h2.seccion-titulo {
+      font-size: 16pt;
+      font-weight: 800;
+      color: #0f172a;
+      border-bottom: 2px solid #0284c7;
+      padding-bottom: 6px;
+      margin-top: 30px;
+      margin-bottom: 14px;
+      page-break-after: avoid;
+    }
+
+    h3.subseccion-titulo {
+      font-size: 12pt;
+      font-weight: 700;
+      color: #0369a1;
+      margin-top: 20px;
+      margin-bottom: 8px;
+      page-break-after: avoid;
+    }
+
+    p { margin-bottom: 10px; text-align: justify; }
+
+    .caja-destacada {
+      background: #f8fafc;
+      border-left: 4px solid #0284c7;
+      border-radius: 4px;
+      padding: 12px 16px;
+      margin: 14px 0;
+    }
+
+    .caja-aviso {
+      background: #fffbeb;
+      border-left: 4px solid #d97706;
+      border-radius: 4px;
+      padding: 12px 16px;
+      margin: 14px 0;
+    }
+
+    .caja-exito {
+      background: #f0fdf4;
+      border-left: 4px solid #16a34a;
+      border-radius: 4px;
+      padding: 12px 16px;
+      margin: 14px 0;
+    }
+
+    pre, code { font-family: 'JetBrains Mono', monospace; }
+
+    code {
+      font-size: 8.8pt;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid #cbd5e1;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 8.4pt;
+      padding: 12px 16px;
+      border-radius: 6px;
+      line-height: 1.35;
+      overflow-x: auto;
+      margin: 12px 0;
+      page-break-inside: avoid;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.8pt;
+      margin: 14px 0;
+      page-break-inside: avoid;
+    }
+
+    th, td {
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      text-align: left;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    tr:nth-child(even) td { background: #f8fafc; }
+
+    ul, ol { margin-left: 20px; margin-bottom: 12px; }
+    li { margin-bottom: 5px; }
+
+    .page-break { page-break-after: always; }
+  </style>
+</head>
+<body>
+
+  <!-- PORTADA -->
+  <div class="portada">
+    <div class="portada-header">
+      <h3>IES San Vicente · Departamento de Informática y Comunicaciones</h3>
+      <p>Curso de Especialización en Inteligencia Artificial y Big Data · Módulo: Big Data Aplicado (5075)</p>
+    </div>
+
+    <div class="portada-body">
+      <h1>Contenedores, Paralelismo, Ingesta Masiva y Pruebas de Demanda Crítica</h1>
+      <div class="subtitulo">
+        Guía teórica y operativa de la Unidad 1: Fundamentos de aislamiento en Docker, el cerrojo del GIL en CPython, concurrencia moderna con concurrent.futures, generación de datasets sintéticos y stress testing con Locust y Gatling.
+      </div>
+      <div class="portada-badges">
+        <span class="badge-pill">Docker & Docker Compose</span>
+        <span class="badge-pill">Persistencia con Volúmenes</span>
+        <span class="badge-pill">CPython GIL & Multiprocessing</span>
+        <span class="badge-pill">Generación Masiva por Chunks</span>
+        <span class="badge-pill">Locust & Gatling (JVM)</span>
+      </div>
+    </div>
+
+    <div class="portada-footer">
+      <div>Profesor: David Granados Zafra</div>
+      <div>Curso Académico 2026/2027 · San Vicente del Raspeig</div>
+    </div>
+  </div>
+
+  <div class="documento">
+    <!-- SECCIÓN 1 -->
+    <h2 class="seccion-titulo">1. Introducción: El Desafío de la Escala en Big Data</h2>
+    <p>
+      El procesamiento de datos a gran escala impone exigencias técnicas radicales que invalidan las prácticas habituales del desarrollo de software monolítico o de pequeños scripts aislados. Cuando un pipeline debe procesar cientos de miles o millones de eventos por minuto, dos factores determinan el éxito o el colapso de la arquitectura:
+    </p>
+    <ol>
+      <li><strong>La reproducibilidad y el aislamiento del entorno de cómputo:</strong> Erradicar la fragilidad de dependencias mediante la contenerización estricta en <strong>Docker</strong>.</li>
+      <li><strong>El aprovechamiento físico del hardware subyacente:</strong> Comprender la diferencia entre procesos, hilos, el <strong>Global Interpreter Lock (GIL)</strong> de Python y la orquestación de tareas en paralelo.</li>
+    </ol>
+
+    <div class="caja-destacada">
+      <strong>Vínculo Curricular con el Módulo (5075):</strong> Esta unidad sienta las bases operativas de los dos primeros Resultados de Aprendizaje de Big Data Aplicado:
+      <ul>
+        <li><strong>RA1 (Sprint 1):</strong> Diseño arquitectural de la solución e ingestión masiva de datos heterogéneos.</li>
+        <li><strong>RA2 (Sprint 2):</strong> Procesamiento distribuido, concurrencia, paralelismo y tolerancia a fallos.</li>
+      </ul>
+    </div>
+
+    <!-- SECCIÓN 2 -->
+    <h2 class="seccion-titulo">2. Contenedores en Ingeniería de Datos</h2>
+    <p>
+      A diferencia de las máquinas virtuales tradicionales (que emulan hardware completo e instalan un sistema operativo invitado completo con una sobrecarga masiva de gigabytes de RAM), los contenedores Docker se ejecutan directamente sobre el <strong>kernel del sistema operativo anfitrión (Host)</strong>.
+    </p>
+
+    <h3 class="subseccion-titulo">2.1. Namespaces y Cgroups</h3>
+    <p>
+      El aislamiento de un contenedor en Linux se apoya en dos características nativas del kernel:
+    </p>
+    <ul>
+      <li><strong>Namespaces (Espacios de nombres):</strong> Proporcionan la ilusión de aislamiento visual (árbol de procesos <code>pid</code>, interfaces de red <code>net</code>, puntos de montaje <code>mnt</code> y usuarios <code>user</code>).</li>
+      <li><strong>Control Groups (cgroups):</strong> Establecen los <strong>límites estrictos de consumo de hardware</strong>. Permiten fijar que un contenedor de base de datos no pueda consumir más de 2 núcleos de CPU o más de 1024 MB de memoria RAM, protegiendo al host de caídas por agotamiento de recursos (*OOM - Out Of Memory*).</li>
+    </ul>
+
+    <h3 class="subseccion-titulo">2.2. Persistencia Estricta con Docker Volumes</h3>
+    <p>
+      Por definición, la capa escribible superior de un contenedor es <strong>efímera</strong>. Si un contenedor se detiene, se actualiza o se elimina, cualquier dato modificado dentro de su sistema de archivos desaparece irreversiblemente.
+    </p>
+    <p>
+      En Big Data, los datos deben tener un ciclo de vida independiente del ciclo de vida del software. Para ello se emplean <strong>Docker Named Volumes</strong>: directorios especiales gestionados directamente por el demonio de Docker en el host (típicamente en <code>/var/lib/docker/volumes/</code>) que sobreviven a cualquier ejecución de <code>docker compose down</code>.
+    </p>
+
+    <div class="page-break"></div>
+
+    <!-- SECCIÓN 3 -->
+    <h2 class="seccion-titulo">3. Concurrencia y Paralelismo en Python: El Dilema del GIL</h2>
+    <p>
+      Uno de los errores más extendidos entre los desarrolladores recién llegados a Big Data es asumir que <em>"crear hilos en Python (`threading`) acelera cualquier cálculo"</em>. En CPython (la implementación estándar de Python), esta afirmación es radicalmente falsa para tareas de cálculo intensivo.
+    </p>
+
+    <h3 class="subseccion-titulo">3.1. ¿Qué es el Global Interpreter Lock (GIL)?</h3>
+    <p>
+      El <strong>GIL</strong> es un cerrojo a nivel de proceso diseñado para proteger la memoria interna de CPython frente a condiciones de carrera en el recuento de referencias (*refcounting*). Como consecuencia directa, <strong>un solo hilo puede ejecutar bytecode de Python en un instante determinado</strong>, sin importar si la máquina cuenta con 4, 16 o 64 núcleos físicos.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Tipo de Cuello de Botella</th>
+          <th>Naturaleza de la Carga</th>
+          <th>Comportamiento con el GIL</th>
+          <th>Herramienta Recomendada</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>CPU-Bound</strong></td>
+          <td>Criptografía, hashing SHA-256, compresión, transformaciones matemáticas pesadas.</td>
+          <td><strong>Bloqueo total.</strong> Múltiples hilos compiten por el mismo núcleo, aumentando el tiempo total debido al cambio de contexto.</td>
+          <td><code>multiprocessing</code> o <code>ProcessPoolExecutor</code> (1 proceso independiente por core).</td>
+        </tr>
+        <tr>
+          <td><strong>I/O-Bound</strong></td>
+          <td>Descargas HTTP de sensores, consultas a base de datos por red, lecturas de disco.</td>
+          <td><strong>El GIL se libera automáticamente</strong> mientras el hilo espera la respuesta del socket o disco.</td>
+          <td><code>threading</code>, <code>ThreadPoolExecutor</code> o <code>asyncio</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 class="subseccion-titulo">3.2. La API Moderna: `concurrent.futures`</h3>
+    <p>
+      Python 3 proporciona una abstracción limpia y unificada para gestionar pools de trabajadores sin la complejidad de crear colas y procesos manualmente:
+    </p>
+    <pre>from concurrent.futures import ProcessPoolExecutor
+
+# Reparte la lista de tareas entre 4 procesos reales del sistema operativo
+with ProcessPoolExecutor(max_workers=4) as executor:
+    resultados = list(executor.map(mi_funcion_cpu, lista_tareas))</pre>
+
+    <!-- SECCIÓN 4 -->
+    <h2 class="seccion-titulo">4. Generación Masiva de Datos Sintéticos por Chunks</h2>
+    <p>
+      En los laboratorios de Big Data, evaluar sistemas con 1.000 registros conduce a conclusiones erróneas: cualquier base de datos inserta 1.000 filas en milisegundos. Para simular telemetría real o cargas financieras, es imprescindible generar <strong>entre 1.000.000 y 5.000.000 de registros</strong>.
+    </p>
+    <p>
+      La generación secuencial de 1.000.000 de registros con cálculo de checksums criptográficos tarda más de 3 minutos en un solo hilo. La técnica profesional de aceleración consiste en la <strong>división por bloques (*chunks*)</strong>:
+    </p>
+    <ul>
+      <li>Se divide el total entre el número de cores: <code>CHUNK_SIZE = 1_000_000 // os.cpu_count()</code>.</li>
+      <li>Cada proceso genera su lote en memoria local sin competir por recursos centrales.</li>
+      <li>El throughput de generación pasa de ~30.000 filas/segundo a <strong>más de 180.000 filas/segundo</strong> en paralelo.</li>
+    </ul>
+
+    <div class="page-break"></div>
+
+    <!-- SECCIÓN 5 -->
+    <h2 class="seccion-titulo">5. Ingesta Masiva: El Abismo entre Row-by-Row y Batching</h2>
+    <p>
+      Una vez generado el millón de registros, introducirlos en una base de datos relacional (como MariaDB o PostgreSQL) revela el segundo gran cuello de botella: el coste transaccional de disco.
+    </p>
+
+    <div class="caja-aviso">
+      <strong>El desastre del INSERT fila a fila:</strong><br>
+      Ejecutar un bucle con 100.000 sentencias <code>INSERT INTO ... VALUES (...)</code> individuales obliga al motor InnoDB a abrir 100.000 transacciones y ejecutar 100.000 llamadas <code>fsync()</code> al disco. El contenedor colapsa y la operación tarda <strong>más de 20 minutos</strong>.
+    </div>
+
+    <div class="caja-exito">
+      <strong>La solución profesional: Batch Inserts:</strong><br>
+      Agrupar los registros en baches de 10.000 filas con <code>cursor.executemany()</code> y confirmar la transacción con un solo <code>conn.commit()</code> reduce la operación de 20 minutos a <strong>menos de 4 segundos</strong> (~30.000 filas/segundo).
+    </div>
+
+    <!-- SECCIÓN 6 -->
+    <h2 class="seccion-titulo">6. Pruebas de Demanda Crítica: Stress Testing</h2>
+    <p>
+      El dimensionamiento de una infraestructura de datos requiere responder con rigor a la pregunta: <em>¿cuál es el punto de rotura (*breaking point*) de nuestro sistema ante picos repentinos de tráfico?</em>
+    </p>
+
+    <h3 class="subseccion-titulo">6.1. Métricas Clave: RPS y Percentiles</h3>
+    <p>
+      En ingeniería de rendimiento, la <strong>media aritmética es una métrica engañosa</strong>. Si 99 peticiones tardan 5 ms y 1 petición tarda 10 segundos, la media reportará "104 ms", ocultando que hay usuarios sufriendo retrasos inaceptables.
+    </p>
+    <ul>
+      <li><strong>RPS (Requests Per Second):</strong> Throughput de peticiones procesadas con éxito por segundo.</li>
+      <li><strong>Percentil P95 y P99:</strong> El 95% o el 99% de las peticiones tardaron menos de dicho umbral. Es la métrica dorada de los SLAs (Service Level Agreements) en Big Data.</li>
+    </ul>
+
+    <h3 class="subseccion-titulo">6.2. Locust (Python) vs. Gatling (JVM)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Herramienta</th>
+          <th>Lenguaje Base</th>
+          <th>Modelo de Concurrencia</th>
+          <th>Capacidad Típica por Host</th>
+          <th>Caso de Uso Recomendado</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Locust</strong></td>
+          <td>Python</td>
+          <td>Corrutinas / Greenlets (gevent)</td>
+          <td>~1.000 a 3.000 RPS</td>
+          <td>Tests basados en código legible, validaciones de API y dashboards web en tiempo real.</td>
+        </tr>
+        <tr>
+          <td><strong>Gatling</strong></td>
+          <td>Scala / Java</td>
+          <td>Actores Akka / Netty (sin GIL)</td>
+          <td><strong>>50.000 RPS</strong></td>
+          <td>Estrés masivo de arquitecturas críticas de Big Data (Kafka, Cassandra, Spark Streaming).</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="caja-exito" style="margin-top: 24px;">
+      <strong>Conclusión de la Unidad 1:</strong><br>
+      Dominar los contenedores, el paralelismo real y la capacidad de probar sistemas bajo demanda extrema transforma al alumno de mero consumidor de scripts en un <strong>auténtico arquitecto de soluciones de Big Data</strong>, preparado para construir pipelines reproducibles, robustos y capaces de escalar a millones de datos sin caerse.
+    </div>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Chuleta de Aula: Contenedores, Paralelismo, Ingesta Masiva y Stress Testing</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+    @page {
+      size: A4 portrait;
+      margin: 5mm 5mm 5mm 5mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 8.1pt;
+      line-height: 1.25;
+      color: #0f172a;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .page {
+      width: 100%;
+      height: 284mm;
+      max-height: 284mm;
+      page-break-after: always;
+      break-after: page;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      padding: 0 1mm;
+    }
+
+    .page:last-child {
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    .page-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 5px;
+    }
+
+    /* HEADER */
+    .header {
+      border-bottom: 2.5px solid #0284c7;
+      padding-bottom: 3px;
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+
+    .header-left h1 {
+      font-size: 12pt;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.3px;
+      margin-bottom: 1px;
+    }
+
+    .header-left .sub {
+      font-size: 7.6pt;
+      font-weight: 700;
+      color: #0284c7;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .header-right {
+      text-align: right;
+      font-size: 7.1pt;
+      color: #475569;
+      font-weight: 500;
+      line-height: 1.3;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 1.5px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 6.8pt;
+      letter-spacing: 0.2px;
+    }
+
+    .badge-primary { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .badge-success { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .badge-warning { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .badge-danger  { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    /* CARDS */
+    .card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 5px 7px;
+      margin-bottom: 4px;
+    }
+
+    .card-accent  { border-left: 4px solid #0284c7; background: #f0f9ff; }
+    .card-emerald { border-left: 4px solid #059669; background: #f0fdf4; }
+    .card-gold    { border-left: 4px solid #d97706; background: #fffbeb; }
+    .card-rose    { border-left: 4px solid #e11d48; background: #fff1f2; }
+
+    .card-title {
+      font-size: 8.8pt;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 2px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 7.3pt;
+      margin: 2px 0;
+    }
+
+    th, td {
+      padding: 1.8px 3.5px;
+      text-align: left;
+      border: 1px solid #cbd5e1;
+    }
+
+    th {
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 6.6pt;
+    }
+
+    tr:nth-child(even) td { background: #f1f5f9; }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+    }
+
+    code, .code-inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 7.4pt;
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 1px 3px;
+      border-radius: 3px;
+      border: 1px solid #cbd5e1;
+    }
+
+    .code-block {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 6.9pt;
+      padding: 3px 5px;
+      border-radius: 3px;
+      line-height: 1.25;
+      margin: 2px 0;
+    }
+
+    .footer {
+      border-top: 1.5px solid #cbd5e1;
+      padding-top: 2px;
+      margin-top: 3px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 7pt;
+      color: #64748b;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================= -->
+  <!-- PÁGINA 1: DOCKER & DOCKER COMPOSE PARA BIG DATA                          -->
+  <!-- ========================================================================= -->
+  <div class="page">
+    <div class="header">
+      <div class="header-left">
+        <h1>BIG DATA APLICADO (5075) — CHULETA OFICIAL DE AULA (U1)</h1>
+        <div class="sub">ARQUITECTURA DOCKER · PERSISTENCIA CON VOLÚMENES · RECURSOS Y COMPOSE</div>
+      </div>
+      <div class="header-right">
+        <div><strong>IES San Vicente</strong> · Aula A124</div>
+        <div>Curso de Especialización en IA y Big Data</div>
+        <div><span class="badge badge-primary">Parte 1: Infraestructura Contenerizada</span></div>
+      </div>
+    </div>
+
+    <div class="page-body">
+      <!-- FILA 1: COMANDOS DOCKER Y DOCKERFILE ÓPTIMO -->
+      <div class="grid-2">
+        <!-- CARD 1: COMANDOS CLAVE -->
+        <div class="card card-accent">
+          <div class="card-title">
+            <span>🐳 Comandos Imprescindibles de Docker Engine</span>
+            <span class="badge badge-primary">CLI Operativo</span>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Comando</th><th>Acción en el Pipeline de Datos</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">docker build -t app:1.0 .</td><td>Construye la imagen inmutable optimizada.</td></tr>
+              <tr><td class="mono">docker run -d --name db ...</td><td>Arranca contenedor en segundo plano (daemon).</td></tr>
+              <tr><td class="mono">docker stats</td><td><strong>Métricas en vivo:</strong> CPU%, RAM usada/límite y E/S.</td></tr>
+              <tr><td class="mono">docker logs -f &lt;id&gt;</td><td>Streaming en tiempo real de logs del worker/ETL.</td></tr>
+              <tr><td class="mono">docker exec -it &lt;c&gt; bash</td><td>Entra en la terminal interactiva del contenedor.</td></tr>
+              <tr><td class="mono">docker system prune -f</td><td>Limpia imágenes huérfanas, redes y caché muerta.</td></tr>
+            </tbody>
+          </table>
+          <p style="font-size:7.1pt; color:#0369a1; margin-top:2px;">
+            💡 <strong>Comprobación de límites:</strong> <code>docker stats</code> revela al instante si tu base de datos o worker de Python está sufriendo estrangulamiento por CPU o OOM-Killed.
+          </p>
+        </div>
+
+        <!-- CARD 2: DOCKERFILE DE ALTO RENDIMIENTO -->
+        <div class="card card-emerald">
+          <div class="card-title">
+            <span>📦 Dockerfile Óptimo para Workers de Big Data</span>
+            <span class="badge badge-success">Producción</span>
+          </div>
+          <div class="code-block">
+# 1. Base ligera (evita imágenes de 1.5 GB innecesarias)<br>
+FROM python:3.11-slim<br>
+# 2. Usuario no-root por seguridad en clúster<br>
+RUN groupadd -r bda && useradd -r -g bda -m appuser<br>
+WORKDIR /app<br>
+# 3. Cachear dependencias antes de copiar código fuente<br>
+COPY requirements.txt .<br>
+RUN pip install --no-cache-dir -r requirements.txt<br>
+COPY . .<br>
+USER appuser<br>
+# 4. -u para salida directa sin buffering de prints<br>
+CMD ["python", "-u", "ingesta_masiva.py"]
+          </div>
+          <p style="font-size:7.1pt; color:#15803d; margin-top:2px;">
+            ✓ <code>python -u</code>: Garantiza que los logs de ingesta aparezcan al milisegundo en <code>docker logs</code> sin quedar retenidos en el buffer de Python.
+          </p>
+        </div>
+      </div>
+
+      <!-- FILA 2: PERSISTENCIA Y VOLÚMENES -->
+      <div class="card card-gold">
+        <div class="card-title">
+          <span>💾 Persistencia Estricta: Docker Volumes vs. Bind Mounts</span>
+          <span class="badge badge-warning">Integridad de Datos</span>
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <div>
+            <strong style="color:#b45309; font-size:7.8pt;">🗄️ Docker Named Volumes (Recomendado en Producción):</strong>
+            <p style="font-size:7.3pt; margin-top:1px;">
+              • Gestionados por el demonio en <code>/var/lib/docker/volumes/</code>.<br>
+              • <strong>Inmunes a la destrucción:</strong> Al hacer <code>docker compose down</code>, los contenedores mueren pero el volumen persiste intacto.<br>
+              • Comandos: <code>docker volume ls</code>, <code>docker volume inspect &lt;nom&gt;</code>.<br>
+              • En Compose: Mapear <code>persistencia_db:/var/lib/mysql</code>.
+            </p>
+          </div>
+          <div>
+            <strong style="color:#b45309; font-size:7.8pt;">📂 Bind Mounts (Recomendado en Desarrollo):</strong>
+            <p style="font-size:7.3pt; margin-top:1px;">
+              • Enlaza directamente una carpeta del host local: <code>-v ./data:/app/data</code>.<br>
+              • Ideal para pasar ficheros CSV/Parquet masivos desde tu portátil sin reconstruir la imagen de Docker.<br>
+              • <strong>Cuidado:</strong> Depende de la estructura de rutas del sistema operativo anfitrión y permisos de usuario (UID/GID).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILA 3: DOCKER COMPOSE PARA BIG DATA -->
+      <div class="card card-rose">
+        <div class="card-title">
+          <span>⚙️ Orquestación Declarativa con Docker Compose (docker-compose.yml)</span>
+          <span class="badge badge-danger">Límites y Healthchecks</span>
+        </div>
+        <p style="font-size:7.3pt; margin-bottom:2px;">
+          Topología completa de base de datos relacional y worker de ingesta con control de arranque y recursos:
+        </p>
+        <div class="code-block">
+services:<br>
+&nbsp;&nbsp;database:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;image: mariadb:10.11<br>
+&nbsp;&nbsp;&nbsp;&nbsp;restart: unless-stopped<br>
+&nbsp;&nbsp;&nbsp;&nbsp;volumes: [ persistencia_mariadb:/var/lib/mysql ]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;networks: [ red_privada_datos ]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;deploy:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;resources:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;limits: { cpus: '2.0', memory: 1024M } # Evita que la BD monopolice el host<br>
+&nbsp;&nbsp;&nbsp;&nbsp;healthcheck:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;interval: 5s; timeout: 3s; retries: 10<br>
+<br>
+&nbsp;&nbsp;ingesta_worker:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;build: ./worker<br>
+&nbsp;&nbsp;&nbsp;&nbsp;depends_on:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;database: { condition: service_healthy } # Espera a que MariaDB acepte conexiones<br>
+&nbsp;&nbsp;&nbsp;&nbsp;networks: [ red_privada_datos ]
+        </div>
+        <p style="font-size:7.1pt; color:#991b1b; margin-top:2px;">
+          ⚠️ <strong>Regla de oro:</strong> Nunca uses <code>depends_on</code> a secas sin <code>condition: service_healthy</code>. Que un contenedor esté "Up" no significa que el socket del motor esté listo para recibir peticiones de datos.
+        </p>
+      </div>
+    </div>
+
+    <!-- FOOTER PÁGINA 1 -->
+    <div class="footer">
+      <span>IES San Vicente · Curso de Especialización en IA y Big Data · Big Data Aplicado (5075)</span>
+      <span>Guía Rápida de Aula — Módulo 1: Contenedores Docker y Persistencia</span>
+      <span>Página 1 / 2</span>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- PÁGINA 2: PARALELISMO, CHUNKS Y STRESS TESTING                          -->
+  <!-- ========================================================================= -->
+  <div class="page">
+    <div class="header">
+      <div class="header-left">
+        <h1>BIG DATA APLICADO (5075) — CHULETA OFICIAL DE AULA (U1)</h1>
+        <div class="sub">EL GIL · CONCURRENT.FUTURES · GENERACIÓN POR CHUNKS · LOCUST STRESS TESTING</div>
+      </div>
+      <div class="header-right">
+        <div><strong>IES San Vicente</strong> · Aula A124</div>
+        <div>Curso de Especialización en IA y Big Data</div>
+        <div><span class="badge badge-success">Parte 2: Paralelismo y Pruebas de Carga</span></div>
+      </div>
+    </div>
+
+    <div class="page-body">
+      <!-- FILA 1: EL GIL Y LA REGLA DE ORO -->
+      <div class="grid-2">
+        <!-- CARD 5: DIAGNÓSTICO GIL -->
+        <div class="card card-emerald">
+          <div class="card-title">
+            <span>🧠 Diagnóstico del GIL (Global Interpreter Lock)</span>
+            <span class="badge badge-success">Física de CPU</span>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Naturaleza del Cuello de Botella</th><th>¿El GIL bloquea?</th><th>Herramienta Correcta</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>CPU-Bound</strong> (Cripto, Hashing, Compresión, Parsing)</td>
+                <td><strong style="color:#b91c1c;">SÍ (100% bloqueo)</strong><br>Hilos compiten por 1 core.</td>
+                <td><code>ProcessPoolExecutor</code><br>o <code>multiprocessing</code></td>
+              </tr>
+              <tr>
+                <td><strong>I/O-Bound</strong> (Peticiones HTTP, lectura de disco, SQL)</td>
+                <td><strong style="color:#15803d;">NO (Se libera en I/O)</strong><br>Hilos esperan red/disco.</td>
+                <td><code>ThreadPoolExecutor</code><br>o <code>asyncio</code></td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="font-size:7.1pt; color:#15803d; margin-top:2px;">
+            🔍 <strong>Diagnóstico en htop:</strong> Si ves 1 núcleo al 100% y 7 al 0%, tienes un cuello de botella de CPU secuestrado por el GIL. Si ves todos los cores al 100%, tienes paralelismo real de procesos.
+          </p>
+        </div>
+
+        <!-- CARD 6: GENERACIÓN POR CHUNKS -->
+        <div class="card card-accent">
+          <div class="card-title">
+            <span>⚡ Generación Masiva Paralela con Chunks</span>
+            <span class="badge badge-primary">Multiproceso</span>
+          </div>
+          <div class="code-block">
+from concurrent.futures import ProcessPoolExecutor<br>
+import os<br>
+<br>
+NUM_WORKERS = os.cpu_count() or 4<br>
+CHUNK_SIZE = 1_000_000 // NUM_WORKERS<br>
+<br>
+def generar_chunk(id_worker, cantidad):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;return [(i, random.uniform(10, 40)) for i in range(cantidad)]<br>
+<br>
+with ProcessPoolExecutor(max_workers=NUM_WORKERS) as ex:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;promesas = [ex.submit(generar_chunk, w, CHUNK_SIZE) for w in range(NUM_WORKERS)]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;dataset = [item for p in promesas for item in p.result()]
+          </div>
+          <p style="font-size:7.1pt; color:#0369a1; margin-top:2px;">
+            🚀 <strong>Speedup:</strong> Generar 1 millón de filas pasa de ~180 segundos en secuencial a <strong>menos de 20 segundos</strong> repartiendo la carga entre todos los núcleos de la máquina.
+          </p>
+        </div>
+      </div>
+
+      <!-- FILA 2: BATCH INGESTION EN BASES DE DATOS -->
+      <div class="card card-gold">
+        <div class="card-title">
+          <span>📊 Ingesta Masiva: INSERT Fila a Fila vs. Batch Insert</span>
+          <span class="badge badge-warning">Rendimiento SQL</span>
+        </div>
+        <table style="font-size:7.2pt;">
+          <thead>
+            <tr><th>Estrategia de Ingesta</th><th>Throughput (filas/segundo)</th><th>Tiempo para 100.000 filas</th><th>Impacto en el Motor (InnoDB)</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>execute("INSERT ...")</code> fila a fila</td>
+              <td>~80 a 150 filas/s</td>
+              <td><strong>15 a 25 minutos</strong></td>
+              <td>100.000 transacciones y llamadas <code>fsync()</code> a disco. El contenedor colapsa.</td>
+            </tr>
+            <tr>
+              <td><code>executemany(...)</code> por lotes (10k)</td>
+              <td>~25.000 a 45.000 filas/s</td>
+              <td><strong>2.5 a 4.0 segundos</strong></td>
+              <td>10 transacciones atómicas. El buffer de memoria optimiza la escritura secuencial.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- FILA 3: STRESS TESTING CON LOCUST -->
+      <div class="card card-rose">
+        <div class="card-title">
+          <span>🎯 Pruebas de Demanda Crítica con Locust (Stress Testing)</span>
+          <span class="badge badge-danger">Resiliencia y Métricas</span>
+        </div>
+        <div class="grid-2">
+          <div>
+            <strong style="color:#b91c1c; font-size:7.7pt;">1. Script de Carga (<code>locustfile.py</code>):</strong>
+            <div class="code-block" style="margin-top:1px;">
+from locust import HttpUser, task, between<br>
+import random<br>
+<br>
+class SensorUser(HttpUser):<br>
+&nbsp;&nbsp;wait_time = between(0.1, 0.5) # Pausa entre envíos<br>
+<br>
+&nbsp;&nbsp;@task(5) # Peso 5: Acción más frecuente<br>
+&nbsp;&nbsp;def enviar_telemetria(self):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;payload = {"sensor_id": random.randint(1, 999), "valor": 23.5}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;self.client.post("/api/v1/telemetria", json=payload)<br>
+<br>
+&nbsp;&nbsp;@task(1)<br>
+&nbsp;&nbsp;def health(self):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;self.client.get("/health")
+            </div>
+          </div>
+          <div>
+            <strong style="color:#b91c1c; font-size:7.7pt;">2. Ejecución y Métricas Críticas:</strong>
+            <p style="font-size:7.2pt; margin-top:1px;">
+              • Lanzar con panel web: <code>locust -f locustfile.py --host http://localhost:8000</code><br>
+              • Acceder al dashboard interactivo: <code>http://localhost:8089</code>.<br>
+              • <strong>RPS (Requests Per Second):</strong> Throughput de peticiones procesadas por segundo.<br>
+              • <strong>Percentil P95 / P99:</strong> El 95% o 99% de los clientes tardaron menos de ese valor en milisegundos (ignora la media aritmética engañosa).<br>
+              • <strong>Breaking Point:</strong> Umbral de usuarios donde aparecen errores HTTP 500/502 o la latencia se dispara exponencialmente.
+            </p>
+            <div style="background:#ffffff; border:1px solid #fecaca; border-radius:3px; padding:2px 4px; margin-top:2px; font-size:6.9pt; color:#991b1b;">
+              ⚖️ <strong>Locust vs. Gatling:</strong> Locust (Python) es ideal para tests de comportamiento de hasta 2.000 RPS. Para estrés masivo distribuido (>50.000 RPS en Kafka/Spark), se utiliza <strong>Gatling</strong> en la JVM (Netty/Akka sin bloqueo de GIL).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOTER PÁGINA 2 -->
+    <div class="footer">
+      <span>IES San Vicente · Curso de Especialización en IA y Big Data · Big Data Aplicado (5075)</span>
+      <span>Guía Rápida de Aula — Módulo 1: Paralelismo, Ingesta Masiva y Pruebas de Estrés</span>
+      <span>Página 2 / 2</span>
+    </div>
+  </div>
+
+</body>
+</html>

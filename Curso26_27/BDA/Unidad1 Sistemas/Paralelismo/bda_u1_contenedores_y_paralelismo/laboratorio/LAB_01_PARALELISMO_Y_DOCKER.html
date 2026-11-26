@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Laboratorio Práctico 01 - BDA (5075)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+    @page {
+      size: A4 portrait;
+      margin: 14mm 14mm 14mm 14mm;
+      @bottom-right {
+        content: counter(page);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 9pt;
+      line-height: 1.45;
+      color: #0f172a;
+      background: #ffffff;
+    }
+    h1 {
+      font-size: 15pt;
+      font-weight: 800;
+      color: #0f172a;
+      border-bottom: 2.5px solid #0284c7;
+      padding-bottom: 5px;
+      margin-bottom: 10px;
+    }
+    h2 {
+      font-size: 12pt;
+      font-weight: 700;
+      color: #0369a1;
+      margin-top: 18px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 3px;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 10.5pt;
+      font-weight: 600;
+      color: #1e293b;
+      margin-top: 12px;
+      margin-bottom: 5px;
+      page-break-after: avoid;
+    }
+    p { margin-bottom: 7px; text-align: justify; }
+    ul, ol { margin-left: 18px; margin-bottom: 8px; }
+    li { margin-bottom: 3px; }
+    pre, code { font-family: 'JetBrains Mono', monospace; }
+    code {
+      font-size: 8.2pt;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 4px;
+      border-radius: 3px;
+      border: 1px solid #cbd5e1;
+    }
+    pre {
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 7.8pt;
+      padding: 9px 12px;
+      border-radius: 5px;
+      line-height: 1.3;
+      margin: 8px 0;
+      page-break-inside: avoid;
+      overflow-x: auto;
+    }
+    pre code {
+      background: transparent;
+      color: inherit;
+      border: none;
+      padding: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.2pt;
+      margin: 8px 0;
+      page-break-inside: avoid;
+    }
+    th, td {
+      padding: 4px 7px;
+      border: 1px solid #cbd5e1;
+      text-align: left;
+    }
+    th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    tr:nth-child(even) td { background: #f8fafc; }
+    blockquote {
+      background: #f0f9ff;
+      border-left: 4px solid #0284c7;
+      padding: 7px 11px;
+      margin: 8px 0;
+      border-radius: 3px;
+    }
+    hr { border: none; border-top: 1px solid #cbd5e1; margin: 14px 0; }
+  </style>
+</head>
+<body>
+<h1
+id="laboratorio-práctico-01-benchmarking-del-gil-generación-masiva-en-paralelo-contenedores-docker-y-stress-testing-con-locust">Laboratorio
+Práctico 01: Benchmarking del GIL, Generación Masiva en Paralelo,
+Contenedores Docker y Stress Testing con Locust</h1>
+<p><strong>Módulo:</strong> Big Data Aplicado (5075)<br />
+<strong>Ciclo:</strong> Curso de Especialización en Inteligencia
+Artificial y Big Data (IES San Vicente)<br />
+<strong>Profesor:</strong> David Granados Zafra<br />
+<strong>Entorno de Trabajo:</strong> Terminal Linux / macOS (o WSL2 en
+Windows) con Python 3.10+, Docker Engine y Docker Compose<br />
+<strong>Modalidad:</strong> Trabajo individual o por parejas en el
+puesto del aula A124</p>
+<hr />
+<h2 id="objetivos-del-laboratorio">1. Objetivos del Laboratorio</h2>
+<ol type="1">
+<li><strong>Desmitificar el GIL de CPython:</strong> Medir
+experimentalmente el impacto del <em>Global Interpreter Lock</em> en
+tareas de cálculo intensivo (<em>CPU-bound</em>) frente a tareas
+bloqueadas por red/disco (<em>I/O-bound</em>).</li>
+<li><strong>Generación Masiva de Datos Sintéticos:</strong> Implementar
+un generador paralelo multi-core con
+<code>concurrent.futures.ProcessPoolExecutor</code> capaz de producir
+<strong>1.000.000 de registros de telemetría IoT</strong> en segundos,
+midiendo la aceleración (<em>speedup</em>) frente al modelo
+secuencial.</li>
+<li><strong>Arquitectura Contenerizada de Ingesta:</strong> Orquestar
+mediante <strong>Docker Compose</strong> un stack compuesto por un motor
+de persistencia (MariaDB) y un microservicio de ingesta optimizado por
+lotes (<em>batch insert</em>), aplicando límites estrictos de recursos
+de CPU y memoria (<code>cpus</code>, <code>mem_limit</code>).</li>
+<li><strong>Persistencia Estricta de Datos:</strong> Validar la
+inmutabilidad y supervivencia de los datos ante la destrucción total de
+los contenedores mediante volúmenes nombrados (<em>Docker
+Volumes</em>).</li>
+<li><strong>Pruebas de Demanda Crítica (Stress Testing con
+Locust):</strong> Bombardear el microservicio de ingesta simulando
+cientos de clientes concurrentes para medir <strong>RPS (Peticiones por
+Segundo)</strong>, percentiles de latencia (<strong>P50, P95,
+P99</strong>) y localizar empíricamente el <strong>punto de rotura
+(<em>breaking point</em>)</strong> del contenedor.</li>
+</ol>
+<hr />
+<h2 id="ejercicio-1-el-gran-benchmark-del-gil-cpu-bound-vs.-cores">2.
+Ejercicio 1: El Gran Benchmark del GIL (CPU-Bound vs. Cores)</h2>
+<p>El objetivo de este ejercicio es demostrar en terminal por qué
+<em>“añadir hilos en Python no acelera tareas pesadas de procesamiento
+de datos”</em>.</p>
+<h3 id="la-tarea-pesada-de-cpu-cpu_task.py">2.1. La Tarea Pesada de CPU
+(<code>cpu_task.py</code>)</h3>
+<p>Crea el archivo <code>cpu_task.py</code> con una función matemática
+de cálculo puro (cifrado y hashing criptográfico SHA-256):</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> calcular_hash_pesado(semilla: <span class="bu">int</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Calcula 200.000 iteraciones SHA-256 encadenadas (CPU-bound pura).&quot;&quot;&quot;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    valor <span class="op">=</span> <span class="bu">str</span>(semilla).encode(<span class="st">&#39;utf-8&#39;</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200_000</span>):</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        valor <span class="op">=</span> hashlib.sha256(valor).digest()</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> valor.<span class="bu">hex</span>()</span></code></pre></div>
+<h3
+id="script-1-ejecución-secuencial-tradicional-benchmark_secuencial.py">2.2.
+Script 1: Ejecución Secuencial Tradicional
+(<code>benchmark_secuencial.py</code>)</h3>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">#!/usr/bin/env python3</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cpu_task <span class="im">import</span> calcular_hash_pesado</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    tareas <span class="op">=</span> <span class="bu">list</span>(<span class="bu">range</span>(<span class="dv">16</span>))</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Iniciando procesamiento secuencial de </span><span class="sc">{</span><span class="bu">len</span>(tareas)<span class="sc">}</span><span class="ss"> tareas...&quot;</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    t_inicio <span class="op">=</span> time.perf_counter()</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    resultados <span class="op">=</span> [calcular_hash_pesado(t) <span class="cf">for</span> t <span class="kw">in</span> tareas]</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    t_fin <span class="op">=</span> time.perf_counter()</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    tiempo_total <span class="op">=</span> t_fin <span class="op">-</span> t_inicio</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;[SECUENCIAL] Tiempo total: </span><span class="sc">{</span>tiempo_total<span class="sc">:.3f}</span><span class="ss"> segundos&quot;</span>)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&quot;__main__&quot;</span>:</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div>
+<h3 id="script-2-concurrencia-con-hilos-benchmark_threads.py">2.3.
+Script 2: Concurrencia con Hilos
+(<code>benchmark_threads.py</code>)</h3>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">#!/usr/bin/env python3</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> concurrent.futures <span class="im">import</span> ThreadPoolExecutor</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cpu_task <span class="im">import</span> calcular_hash_pesado</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    tareas <span class="op">=</span> <span class="bu">list</span>(<span class="bu">range</span>(<span class="dv">16</span>))</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Iniciando procesamiento con 4 HILOS (ThreadPoolExecutor)...&quot;</span>)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    t_inicio <span class="op">=</span> time.perf_counter()</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> ThreadPoolExecutor(max_workers<span class="op">=</span><span class="dv">4</span>) <span class="im">as</span> executor:</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        resultados <span class="op">=</span> <span class="bu">list</span>(executor.<span class="bu">map</span>(calcular_hash_pesado, tareas))</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    t_fin <span class="op">=</span> time.perf_counter()</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    tiempo_total <span class="op">=</span> t_fin <span class="op">-</span> t_inicio</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;[THREADS] Tiempo total: </span><span class="sc">{</span>tiempo_total<span class="sc">:.3f}</span><span class="ss"> segundos&quot;</span>)</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&quot;__main__&quot;</span>:</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div>
+<h3
+id="script-3-paralelismo-real-multi-proceso-benchmark_processes.py">2.4.
+Script 3: Paralelismo Real Multi-Proceso
+(<code>benchmark_processes.py</code>)</h3>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">#!/usr/bin/env python3</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> concurrent.futures <span class="im">import</span> ProcessPoolExecutor</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cpu_task <span class="im">import</span> calcular_hash_pesado</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    tareas <span class="op">=</span> <span class="bu">list</span>(<span class="bu">range</span>(<span class="dv">16</span>))</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Iniciando procesamiento con 4 PROCESOS (ProcessPoolExecutor)...&quot;</span>)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    t_inicio <span class="op">=</span> time.perf_counter()</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> ProcessPoolExecutor(max_workers<span class="op">=</span><span class="dv">4</span>) <span class="im">as</span> executor:</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>        resultados <span class="op">=</span> <span class="bu">list</span>(executor.<span class="bu">map</span>(calcular_hash_pesado, tareas))</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    t_fin <span class="op">=</span> time.perf_counter()</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    tiempo_total <span class="op">=</span> t_fin <span class="op">-</span> t_inicio</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;[PROCESSES] Tiempo total: </span><span class="sc">{</span>tiempo_total<span class="sc">:.3f}</span><span class="ss"> segundos&quot;</span>)</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&quot;__main__&quot;</span>:</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div>
+<h3 id="medición-en-vivo-con-htop">2.5. Medición en Vivo con
+<code>htop</code></h3>
+<p>Abre una segunda terminal en paralelo y ejecuta <code>htop</code> (o
+el Monitor de Actividad en macOS):</p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> benchmark_secuencial.py</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> benchmark_threads.py</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> benchmark_processes.py</span></code></pre></div>
+<blockquote>
+<p>📋 <strong>Tabla de Resultados 1 (A rellenar en la
+memoria):</strong></p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">Estrategia</th>
+<th style="text-align: left;">Tiempo Total (s)</th>
+<th style="text-align: left;">Aceleración (<em>Speedup</em>)</th>
+<th style="text-align: left;">% Cores activos en <code>htop</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Secuencial (1 proceso)</td>
+<td style="text-align: left;"><em>X.XX s</em></td>
+<td style="text-align: left;">1.00x (Base)</td>
+<td style="text-align: left;">1 núcleo al 100%, resto al 0%</td>
+</tr>
+<tr>
+<td style="text-align: left;">ThreadPoolExecutor (4 hilos)</td>
+<td style="text-align: left;"><em>X.XX s</em></td>
+<td style="text-align: left;"><em>?</em></td>
+<td style="text-align: left;"><em>¿Qué observas?</em></td>
+</tr>
+<tr>
+<td style="text-align: left;">ProcessPoolExecutor (4 procesos)</td>
+<td style="text-align: left;"><em>X.XX s</em></td>
+<td style="text-align: left;"><em>?</em></td>
+<td style="text-align: left;">4 núcleos al 100% real</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Pregunta obligatoria:</strong> Explica detalladamente por qué
+la versión con hilos no logra acelerar el cálculo e incluso puede tardar
+más que la secuencial debido al cambio de contexto (<em>context
+switching</em>) del GIL.</p>
+</blockquote>
+<hr />
+<h2 id="ejercicio-2-generador-masivo-de-datos-sintéticos-en-paralelo">3.
+Ejercicio 2: Generador Masivo de Datos Sintéticos en Paralelo</h2>
+<p>Para realizar analítica y pruebas de estrés de Big Data real,
+necesitamos <strong>millones de registros</strong>. Generar 1.000.000 de
+registros en un solo hilo de Python es un cuello de botella
+inaceptable.</p>
+<h3
+id="arquitectura-del-generador-por-chunks-generador_masivo_iot.py">3.1.
+Arquitectura del Generador por Chunks
+(<code>generador_masivo_iot.py</code>)</h3>
+<p>Diseñaremos un generador que divide el objetivo (1.000.000 de eventos
+IoT) en <strong>chunks de 125.000 registros</strong>, repartiendo la
+tarea entre los núcleos disponibles del procesador con
+<code>ProcessPoolExecutor</code>.</p>
+<p>Crea el archivo <code>generador_masivo_iot.py</code>:</p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">#!/usr/bin/env python3</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> random</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> concurrent.futures <span class="im">import</span> ProcessPoolExecutor</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>TOTAL_REGISTROS <span class="op">=</span> <span class="dv">1_000_000</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>NUM_WORKERS <span class="op">=</span> os.cpu_count() <span class="kw">or</span> <span class="dv">4</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>CHUNK_SIZE <span class="op">=</span> TOTAL_REGISTROS <span class="op">//</span> NUM_WORKERS</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> generar_chunk_iot(worker_id: <span class="bu">int</span>, cantidad: <span class="bu">int</span>) <span class="op">-&gt;</span> <span class="bu">list</span>:</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Genera un lote de registros IoT con checksum criptográfico.&quot;&quot;&quot;</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    datos <span class="op">=</span> []</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    base_timestamp <span class="op">=</span> <span class="dv">1770000000</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(cantidad):</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>        sensor_id <span class="op">=</span> random.randint(<span class="dv">1000</span>, <span class="dv">9999</span>)</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>        temperatura <span class="op">=</span> <span class="bu">round</span>(random.uniform(<span class="fl">15.0</span>, <span class="fl">42.0</span>), <span class="dv">2</span>)</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>        presion <span class="op">=</span> <span class="bu">round</span>(random.uniform(<span class="fl">980.0</span>, <span class="fl">1040.0</span>), <span class="dv">2</span>)</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>        vibracion <span class="op">=</span> <span class="bu">round</span>(random.uniform(<span class="fl">0.01</span>, <span class="fl">4.50</span>), <span class="dv">3</span>)</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>        ts <span class="op">=</span> base_timestamp <span class="op">+</span> i</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Checksum de verificación de integridad del dato</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>        raw_str <span class="op">=</span> <span class="ss">f&quot;</span><span class="sc">{</span>sensor_id<span class="sc">}</span><span class="ss">|</span><span class="sc">{</span>temperatura<span class="sc">}</span><span class="ss">|</span><span class="sc">{</span>presion<span class="sc">}</span><span class="ss">|</span><span class="sc">{</span>vibracion<span class="sc">}</span><span class="ss">|</span><span class="sc">{</span>ts<span class="sc">}</span><span class="ss">&quot;</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>        checksum <span class="op">=</span> hashlib.sha256(raw_str.encode(<span class="st">&#39;utf-8&#39;</span>)).hexdigest()[:<span class="dv">16</span>]</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>        datos.append((sensor_id, temperatura, presion, vibracion, ts, checksum))</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> datos</span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;🚀 Iniciando generación masiva de </span><span class="sc">{</span>TOTAL_REGISTROS<span class="sc">:,}</span><span class="ss"> registros...&quot;</span>)</span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;⚙️  Distribución: </span><span class="sc">{</span>NUM_WORKERS<span class="sc">}</span><span class="ss"> workers paralelos x </span><span class="sc">{</span>CHUNK_SIZE<span class="sc">:,}</span><span class="ss"> registros/worker&quot;</span>)</span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>    t_inicio <span class="op">=</span> time.perf_counter()</span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> ProcessPoolExecutor(max_workers<span class="op">=</span>NUM_WORKERS) <span class="im">as</span> executor:</span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Lanzamos los chunks en paralelo repartiendo a cada worker su rango</span></span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>        promesas <span class="op">=</span> [executor.submit(generar_chunk_iot, w, CHUNK_SIZE) <span class="cf">for</span> w <span class="kw">in</span> <span class="bu">range</span>(NUM_WORKERS)]</span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a>        total_generado <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> p <span class="kw">in</span> promesas:</span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a>            resultado_chunk <span class="op">=</span> p.result()</span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a>            total_generado <span class="op">+=</span> <span class="bu">len</span>(resultado_chunk)</span>
+<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a>    t_fin <span class="op">=</span> time.perf_counter()</span>
+<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a>    tiempo_total <span class="op">=</span> t_fin <span class="op">-</span> t_inicio</span>
+<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a>    tasa_filas_segundo <span class="op">=</span> total_generado <span class="op">/</span> tiempo_total</span>
+<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;✅ [ÉXITO] Generados </span><span class="sc">{</span>total_generado<span class="sc">:,}</span><span class="ss"> registros en </span><span class="sc">{</span>tiempo_total<span class="sc">:.2f}</span><span class="ss"> segundos.&quot;</span>)</span>
+<span id="cb6-52"><a href="#cb6-52" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;⚡ Throughput: </span><span class="sc">{</span>tasa_filas_segundo<span class="sc">:,.0f}</span><span class="ss"> registros/segundo.&quot;</span>)</span>
+<span id="cb6-53"><a href="#cb6-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-54"><a href="#cb6-54" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&quot;__main__&quot;</span>:</span>
+<span id="cb6-55"><a href="#cb6-55" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div>
+<blockquote>
+<p>📋 <strong>Tabla de Resultados 2:</strong> Compara en tu máquina el
+tiempo de generar 1.000.000 de registros de forma secuencial
+(<code>NUM_WORKERS = 1</code>) frente al número de cores de tu CPU
+(<code>NUM_WORKERS = os.cpu_count()</code>). Calcula el <em>Speedup</em>
+real.</p>
+</blockquote>
+<hr />
+<h2
+id="ejercicio-3-despliegue-del-stack-contenerizado-con-docker-compose">4.
+Ejercicio 3: Despliegue del Stack Contenerizado con Docker Compose</h2>
+<p>Vamos a construir y levantar un entorno de datos completo,
+desacoplado y con persistencia garantizada.</p>
+<h3 id="estructura-de-directorios-del-proyecto">4.1. Estructura de
+Directorios del Proyecto</h3>
+<p>Crea la carpeta de trabajo <code>proyecto_compose/</code>:</p>
+<pre><code>proyecto_compose/
+├── .env                       &lt;-- Credenciales seguras (excluido de git)
+├── docker-compose.yml         &lt;-- Definición de servicios, volúmenes, redes y límites
+├── worker/
+│   ├── Dockerfile             &lt;-- Imagen basada en python:3.11-slim
+│   ├── requirements.txt       &lt;-- pymysql, cryptography
+│   └── ingesta_masiva.py      &lt;-- Ingesta paralela y batch insert de 25.000 filas</code></pre>
+<h3 id="configuración-de-entorno-.env">4.2. Configuración de Entorno
+(<code>.env</code>)</h3>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode ini"><code class="sourceCode ini"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="dt">MYSQL_ROOT_PASSWORD</span><span class="ot">=</span><span class="st">secreto_root_bigdata</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="dt">MYSQL_DATABASE</span><span class="ot">=</span><span class="st">iot_telemetria</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="dt">MYSQL_USER</span><span class="ot">=</span><span class="st">operador_datos</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="dt">MYSQL_PASSWORD</span><span class="ot">=</span><span class="st">clave_segura_operador</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="dt">DB_HOST</span><span class="ot">=</span><span class="st">database</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="dt">DB_PORT</span><span class="ot">=</span><span class="dv">3306</span></span></code></pre></div>
+<h3 id="orquestador-con-límites-de-recursos-docker-compose.yml">4.3.
+Orquestador con Límites de Recursos
+(<code>docker-compose.yml</code>)</h3>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;3.8&#39;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">services</span><span class="kw">:</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">database</span><span class="kw">:</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">image</span><span class="kw">:</span><span class="at"> mariadb:10.11</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">container_name</span><span class="kw">:</span><span class="at"> bda_mariadb</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">restart</span><span class="kw">:</span><span class="at"> unless-stopped</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">environment</span><span class="kw">:</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">MYSQL_ROOT_PASSWORD</span><span class="kw">:</span><span class="at"> ${MYSQL_ROOT_PASSWORD}</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">MYSQL_DATABASE</span><span class="kw">:</span><span class="at"> ${MYSQL_DATABASE}</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">MYSQL_USER</span><span class="kw">:</span><span class="at"> ${MYSQL_USER}</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">MYSQL_PASSWORD</span><span class="kw">:</span><span class="at"> ${MYSQL_PASSWORD}</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">volumes</span><span class="kw">:</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> persistencia_mariadb:/var/lib/mysql</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">networks</span><span class="kw">:</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> red_interna_datos</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="co">    # LÍMITES DE RECURSOS PARA SIMULAR ENTORNO DE PRODUCCIÓN</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deploy</span><span class="kw">:</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">resources</span><span class="kw">:</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">limits</span><span class="kw">:</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">cpus</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;2.0&#39;</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">memory</span><span class="kw">:</span><span class="at"> 1024M</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">healthcheck</span><span class="kw">:</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">test</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">&quot;CMD&quot;</span><span class="kw">,</span><span class="at"> </span><span class="st">&quot;healthcheck.sh&quot;</span><span class="kw">,</span><span class="at"> </span><span class="st">&quot;--connect&quot;</span><span class="kw">,</span><span class="at"> </span><span class="st">&quot;--innodb_initialized&quot;</span><span class="kw">]</span></span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">interval</span><span class="kw">:</span><span class="at"> 5s</span></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">timeout</span><span class="kw">:</span><span class="at"> 3s</span></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">retries</span><span class="kw">:</span><span class="at"> </span><span class="dv">10</span></span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">ingesta_worker</span><span class="kw">:</span></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">context</span><span class="kw">:</span><span class="at"> ./worker</span></span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">dockerfile</span><span class="kw">:</span><span class="at"> Dockerfile</span></span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">container_name</span><span class="kw">:</span><span class="at"> bda_ingesta_worker</span></span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">depends_on</span><span class="kw">:</span></span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">database</span><span class="kw">:</span></span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">condition</span><span class="kw">:</span><span class="at"> service_healthy</span></span>
+<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">env_file</span><span class="kw">:</span></span>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> .env</span></span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">networks</span><span class="kw">:</span></span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> red_interna_datos</span></span>
+<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deploy</span><span class="kw">:</span></span>
+<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">resources</span><span class="kw">:</span></span>
+<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">limits</span><span class="kw">:</span></span>
+<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">cpus</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;2.0&#39;</span></span>
+<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">memory</span><span class="kw">:</span><span class="at"> 1024M</span></span>
+<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a><span class="fu">volumes</span><span class="kw">:</span></span>
+<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">persistencia_mariadb</span><span class="kw">:</span></span>
+<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">name</span><span class="kw">:</span><span class="at"> volumen_datos_iot</span></span>
+<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a><span class="fu">networks</span><span class="kw">:</span></span>
+<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">red_interna_datos</span><span class="kw">:</span></span>
+<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">name</span><span class="kw">:</span><span class="at"> red_privada_bigdata</span></span>
+<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">driver</span><span class="kw">:</span><span class="at"> bridge</span></span></code></pre></div>
+<h3 id="dockerfile-del-worker-workerdockerfile">4.4. Dockerfile del
+Worker (<code>worker/Dockerfile</code>)</h3>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode dockerfile"><code class="sourceCode dockerfile"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.11-slim</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Creamos un usuario no-root por seguridad</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">groupadd</span> <span class="at">-r</span> bigdata <span class="kw">&amp;&amp;</span> <span class="ex">useradd</span> <span class="at">-r</span> <span class="at">-g</span> bigdata <span class="at">-m</span> appuser</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> requirements.txt .</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> <span class="at">-r</span> requirements.txt</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> ingesta_masiva.py .</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="kw">USER</span> appuser</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">&quot;python&quot;</span>, <span class="st">&quot;-u&quot;</span>, <span class="st">&quot;ingesta_masiva.py&quot;</span>]</span></code></pre></div>
+<h3 id="código-del-worker-con-batch-insert-workeringesta_masiva.py">4.5.
+Código del Worker con Batch Insert
+(<code>worker/ingesta_masiva.py</code>)</h3>
+<p>El script se conecta a MariaDB, crea la tabla con índices optimizados
+e inserta <strong>100.000 registros</strong> en baches de <strong>10.000
+registros</strong> mediante <code>cursor.executemany()</code>:</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> random</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pymysql</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>DB_HOST <span class="op">=</span> os.getenv(<span class="st">&quot;DB_HOST&quot;</span>, <span class="st">&quot;database&quot;</span>)</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>DB_PORT <span class="op">=</span> <span class="bu">int</span>(os.getenv(<span class="st">&quot;DB_PORT&quot;</span>, <span class="dv">3306</span>))</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>DB_USER <span class="op">=</span> os.getenv(<span class="st">&quot;MYSQL_USER&quot;</span>, <span class="st">&quot;operador_datos&quot;</span>)</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>DB_PASS <span class="op">=</span> os.getenv(<span class="st">&quot;MYSQL_PASSWORD&quot;</span>, <span class="st">&quot;clave_segura_operador&quot;</span>)</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>DB_NAME <span class="op">=</span> os.getenv(<span class="st">&quot;MYSQL_DATABASE&quot;</span>, <span class="st">&quot;iot_telemetria&quot;</span>)</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> conectar():</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pymysql.<span class="ex">connect</span>(</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>        host<span class="op">=</span>DB_HOST,</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>        port<span class="op">=</span>DB_PORT,</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>        user<span class="op">=</span>DB_USER,</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>        password<span class="op">=</span>DB_PASS,</span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>        database<span class="op">=</span>DB_NAME,</span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>        autocommit<span class="op">=</span><span class="va">False</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">&quot;⏳ Conectando con MariaDB...&quot;</span>)</span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>    conn <span class="op">=</span> conectar()</span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a>    cursor <span class="op">=</span> conn.cursor()</span>
+<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a>    cursor.execute(<span class="st">&quot;&quot;&quot;</span></span>
+<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a><span class="st">    CREATE TABLE IF NOT EXISTS lecturas_iot (</span></span>
+<span id="cb11-30"><a href="#cb11-30" aria-hidden="true" tabindex="-1"></a><span class="st">        id INT AUTO_INCREMENT PRIMARY KEY,</span></span>
+<span id="cb11-31"><a href="#cb11-31" aria-hidden="true" tabindex="-1"></a><span class="st">        sensor_id INT NOT NULL,</span></span>
+<span id="cb11-32"><a href="#cb11-32" aria-hidden="true" tabindex="-1"></a><span class="st">        temperatura FLOAT NOT NULL,</span></span>
+<span id="cb11-33"><a href="#cb11-33" aria-hidden="true" tabindex="-1"></a><span class="st">        presion FLOAT NOT NULL,</span></span>
+<span id="cb11-34"><a href="#cb11-34" aria-hidden="true" tabindex="-1"></a><span class="st">        vibracion FLOAT NOT NULL,</span></span>
+<span id="cb11-35"><a href="#cb11-35" aria-hidden="true" tabindex="-1"></a><span class="st">        ts BIGINT NOT NULL,</span></span>
+<span id="cb11-36"><a href="#cb11-36" aria-hidden="true" tabindex="-1"></a><span class="st">        checksum VARCHAR(16) NOT NULL,</span></span>
+<span id="cb11-37"><a href="#cb11-37" aria-hidden="true" tabindex="-1"></a><span class="st">        creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,</span></span>
+<span id="cb11-38"><a href="#cb11-38" aria-hidden="true" tabindex="-1"></a><span class="st">        INDEX idx_sensor (sensor_id),</span></span>
+<span id="cb11-39"><a href="#cb11-39" aria-hidden="true" tabindex="-1"></a><span class="st">        INDEX idx_ts (ts)</span></span>
+<span id="cb11-40"><a href="#cb11-40" aria-hidden="true" tabindex="-1"></a><span class="st">    ) ENGINE=InnoDB;</span></span>
+<span id="cb11-41"><a href="#cb11-41" aria-hidden="true" tabindex="-1"></a><span class="st">    &quot;&quot;&quot;</span>)</span>
+<span id="cb11-42"><a href="#cb11-42" aria-hidden="true" tabindex="-1"></a>    conn.commit()</span>
+<span id="cb11-43"><a href="#cb11-43" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">&quot;✓ Tabla &#39;lecturas_iot&#39; verificada/creada.&quot;</span>)</span>
+<span id="cb11-44"><a href="#cb11-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-45"><a href="#cb11-45" aria-hidden="true" tabindex="-1"></a>    TOTAL_INGESTA <span class="op">=</span> <span class="dv">100_000</span></span>
+<span id="cb11-46"><a href="#cb11-46" aria-hidden="true" tabindex="-1"></a>    BATCH_SIZE <span class="op">=</span> <span class="dv">10_000</span></span>
+<span id="cb11-47"><a href="#cb11-47" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb11-48"><a href="#cb11-48" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;📦 Iniciando ingesta masiva por lotes de </span><span class="sc">{</span>TOTAL_INGESTA<span class="sc">:,}</span><span class="ss"> registros (Batch=</span><span class="sc">{</span>BATCH_SIZE<span class="sc">:,}</span><span class="ss">)...&quot;</span>)</span>
+<span id="cb11-49"><a href="#cb11-49" aria-hidden="true" tabindex="-1"></a>    t_inicio <span class="op">=</span> time.perf_counter()</span>
+<span id="cb11-50"><a href="#cb11-50" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb11-51"><a href="#cb11-51" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> lote <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>, TOTAL_INGESTA, BATCH_SIZE):</span>
+<span id="cb11-52"><a href="#cb11-52" aria-hidden="true" tabindex="-1"></a>        registros_lote <span class="op">=</span> []</span>
+<span id="cb11-53"><a href="#cb11-53" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(BATCH_SIZE):</span>
+<span id="cb11-54"><a href="#cb11-54" aria-hidden="true" tabindex="-1"></a>            sid <span class="op">=</span> random.randint(<span class="dv">100</span>, <span class="dv">999</span>)</span>
+<span id="cb11-55"><a href="#cb11-55" aria-hidden="true" tabindex="-1"></a>            temp <span class="op">=</span> <span class="bu">round</span>(random.uniform(<span class="fl">20.0</span>, <span class="fl">38.0</span>), <span class="dv">2</span>)</span>
+<span id="cb11-56"><a href="#cb11-56" aria-hidden="true" tabindex="-1"></a>            pres <span class="op">=</span> <span class="bu">round</span>(random.uniform(<span class="fl">990.0</span>, <span class="fl">1030.0</span>), <span class="dv">2</span>)</span>
+<span id="cb11-57"><a href="#cb11-57" aria-hidden="true" tabindex="-1"></a>            vib <span class="op">=</span> <span class="bu">round</span>(random.uniform(<span class="fl">0.1</span>, <span class="fl">3.0</span>), <span class="dv">3</span>)</span>
+<span id="cb11-58"><a href="#cb11-58" aria-hidden="true" tabindex="-1"></a>            ts <span class="op">=</span> <span class="dv">1770000000</span> <span class="op">+</span> lote <span class="op">+</span> i</span>
+<span id="cb11-59"><a href="#cb11-59" aria-hidden="true" tabindex="-1"></a>            chk <span class="op">=</span> hashlib.md5(<span class="ss">f&quot;</span><span class="sc">{</span>sid<span class="sc">}{</span>temp<span class="sc">}{</span>ts<span class="sc">}</span><span class="ss">&quot;</span>.encode()).hexdigest()[:<span class="dv">16</span>]</span>
+<span id="cb11-60"><a href="#cb11-60" aria-hidden="true" tabindex="-1"></a>            registros_lote.append((sid, temp, pres, vib, ts, chk))</span>
+<span id="cb11-61"><a href="#cb11-61" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb11-62"><a href="#cb11-62" aria-hidden="true" tabindex="-1"></a>        sql <span class="op">=</span> <span class="st">&quot;INSERT INTO lecturas_iot (sensor_id, temperatura, presion, vibracion, ts, checksum) VALUES (</span><span class="sc">%s</span><span class="st">, </span><span class="sc">%s</span><span class="st">, </span><span class="sc">%s</span><span class="st">, </span><span class="sc">%s</span><span class="st">, </span><span class="sc">%s</span><span class="st">, </span><span class="sc">%s</span><span class="st">)&quot;</span></span>
+<span id="cb11-63"><a href="#cb11-63" aria-hidden="true" tabindex="-1"></a>        cursor.executemany(sql, registros_lote)</span>
+<span id="cb11-64"><a href="#cb11-64" aria-hidden="true" tabindex="-1"></a>        conn.commit()</span>
+<span id="cb11-65"><a href="#cb11-65" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f&quot;  -&gt; Lote insertado: </span><span class="sc">{</span>lote <span class="op">+</span> BATCH_SIZE<span class="sc">:,}</span><span class="ss"> / </span><span class="sc">{</span>TOTAL_INGESTA<span class="sc">:,}</span><span class="ss"> registros&quot;</span>)</span>
+<span id="cb11-66"><a href="#cb11-66" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb11-67"><a href="#cb11-67" aria-hidden="true" tabindex="-1"></a>    t_fin <span class="op">=</span> time.perf_counter()</span>
+<span id="cb11-68"><a href="#cb11-68" aria-hidden="true" tabindex="-1"></a>    conn.close()</span>
+<span id="cb11-69"><a href="#cb11-69" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb11-70"><a href="#cb11-70" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;🎉 Ingesta masiva finalizada en </span><span class="sc">{</span>t_fin <span class="op">-</span> t_inicio<span class="sc">:.2f}</span><span class="ss"> segundos.&quot;</span>)</span>
+<span id="cb11-71"><a href="#cb11-71" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-72"><a href="#cb11-72" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&quot;__main__&quot;</span>:</span>
+<span id="cb11-73"><a href="#cb11-73" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div>
+<h3 id="prueba-de-persistencia-estricta">4.6. Prueba de Persistencia
+Estricta</h3>
+<ol type="1">
+<li><p>Levanta el stack:
+<code>docker compose up -d --build</code></p></li>
+<li><p>Monitoriza con <code>docker stats</code> en una segunda
+terminal.</p></li>
+<li><p>Comprueba el recuento:</p>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> exec <span class="at">-it</span> bda_mariadb mariadb <span class="at">-u</span> operador_datos <span class="at">-pclave_segura_operador</span> iot_telemetria <span class="at">-e</span> <span class="st">&quot;SELECT count(*) FROM lecturas_iot;&quot;</span></span></code></pre></div></li>
+<li><p><strong>Prueba destructiva:</strong> Ejecuta
+<code>docker compose down</code>.</p></li>
+<li><p>Vuelve a levantar la base de datos:
+<code>docker compose up -d database</code>.</p></li>
+<li><p>Verifica que los 100.000 registros persisten intactos en el
+volumen <code>volumen_datos_iot</code>.</p></li>
+</ol>
+<hr />
+<h2 id="ejercicio-4-stress-testing-y-demanda-crítica-con-locust">5.
+Ejercicio 4: Stress Testing y Demanda Crítica con Locust</h2>
+<p>¿Cómo sabemos si nuestra arquitectura resiste una oleada masiva de
+500 sensores enviando datos concurrentemente por segundo?</p>
+<h3 id="la-api-de-ingesta-rápida-apiserver.py">5.1. La API de Ingesta
+Rápida (<code>api/server.py</code>)</h3>
+<p>Creamos un endpoint ligero con FastAPI/Uvicorn para recibir
+telemetría:</p>
+<div class="sourceCode" id="cb13"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi <span class="im">import</span> FastAPI</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pydantic <span class="im">import</span> BaseModel</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> FastAPI()</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> LecturaSensor(BaseModel):</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    sensor_id: <span class="bu">int</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    temperatura: <span class="bu">float</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    presion: <span class="bu">float</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="at">@app.post</span>(<span class="st">&quot;/api/v1/telemetria&quot;</span>)</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> recibir_telemetria(datos: LecturaSensor):</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Simula validación e inserción rápida en buffer</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">&quot;status&quot;</span>: <span class="st">&quot;ok&quot;</span>, <span class="st">&quot;sensor_id&quot;</span>: datos.sensor_id}</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a><span class="at">@app.get</span>(<span class="st">&quot;/health&quot;</span>)</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> health():</span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">&quot;status&quot;</span>: <span class="st">&quot;healthy&quot;</span>}</span></code></pre></div>
+<h3 id="definición-del-test-de-carga-con-locust-locustfile.py">5.2.
+Definición del Test de Carga con Locust
+(<code>locustfile.py</code>)</h3>
+<p>Crea el archivo <code>locustfile.py</code>:</p>
+<div class="sourceCode" id="cb14"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> random</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> locust <span class="im">import</span> HttpUser, task, between</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> SensorIoTUser(HttpUser):</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Cada sensor simulado espera entre 0.1 y 0.5 segundos entre envíos</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    wait_time <span class="op">=</span> between(<span class="fl">0.1</span>, <span class="fl">0.5</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">@task</span>(<span class="dv">5</span>)</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> enviar_telemetria(<span class="va">self</span>):</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>        payload <span class="op">=</span> {</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;sensor_id&quot;</span>: random.randint(<span class="dv">100</span>, <span class="dv">999</span>),</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;temperatura&quot;</span>: <span class="bu">round</span>(random.uniform(<span class="fl">18.0</span>, <span class="fl">40.0</span>), <span class="dv">2</span>),</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;presion&quot;</span>: <span class="bu">round</span>(random.uniform(<span class="fl">995.0</span>, <span class="fl">1025.0</span>), <span class="dv">2</span>)</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.client.post(<span class="st">&quot;/api/v1/telemetria&quot;</span>, json<span class="op">=</span>payload)</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">@task</span>(<span class="dv">1</span>)</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> comprobar_salud(<span class="va">self</span>):</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.client.get(<span class="st">&quot;/health&quot;</span>)</span></code></pre></div>
+<h3 id="lanzamiento-y-monitorización-del-estrés">5.3. Lanzamiento y
+Monitorización del Estrés</h3>
+<ol type="1">
+<li><p>Instala Locust: <code>pip install locust</code></p></li>
+<li><p>Ejecuta el test apuntando a la API:</p>
+<div class="sourceCode" id="cb15"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="ex">locust</span> <span class="at">-f</span> locustfile.py <span class="at">--host</span> http://localhost:8000</span></code></pre></div></li>
+<li><p>Abre tu navegador en <code>http://localhost:8089</code>.</p></li>
+<li><p>Configura el escenario de estrés:</p>
+<ul>
+<li><strong>Number of users:</strong> <code>200</code></li>
+<li><strong>Ramp up (users started/second):</strong>
+<code>20</code></li>
+</ul></li>
+<li><p>Pulsa <strong>Start swarming</strong> y observa en tiempo
+real:</p>
+<ul>
+<li><strong>RPS:</strong> Peticiones totales por segundo.</li>
+<li><strong>Response Time (ms):</strong> Comprueba los percentiles
+<strong>50% (mediana)</strong>, <strong>95%</strong> y
+<strong>99%</strong>.</li>
+<li><strong>Fails (%):</strong> Si aumentas a 1.000 usuarios, ¿en qué
+momento empiezan a aparecer fallos de conexión o respuestas HTTP
+500/502?</li>
+</ul></li>
+</ol>
+<blockquote>
+<p>📋 <strong>Tabla de Resultados 3 (Stress Testing):</strong></p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">Usuarios Concurrentes</th>
+<th style="text-align: left;">RPS Promedio</th>
+<th style="text-align: left;">Latencia Mediana (ms)</th>
+<th style="text-align: left;">Latencia P95 (ms)</th>
+<th style="text-align: left;">% Fallos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">50 usuarios</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">0%</td>
+</tr>
+<tr>
+<td style="text-align: left;">200 usuarios</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;">500 usuarios</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;">1.000 usuarios (Saturación)</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><em>(Breaking Point)</em></td>
+</tr>
+</tbody>
+</table>
+</blockquote>
+<hr />
+<h2 id="análisis-teórico-crítico-locust-vs.-gatling-en-big-data">6.
+Análisis Teórico Crítico: Locust vs. Gatling en Big Data</h2>
+<p>En la memoria de entrega, responde razonadamente a la siguiente
+cuestión de ingeniería:</p>
+<blockquote>
+<p><strong>Pregunta de Arquitectura:</strong><br />
+Locust está escrito en Python y es excelente para definir escenarios
+basados en comportamiento y código legible. Sin embargo, para pruebas de
+estrés extremo en sistemas distribuidos tipo Spark, Kafka o Cassandra
+que procesan <strong>más de 50.000 peticiones por segundo por
+nodo</strong>, se suele recurrir a <strong>Gatling</strong>
+(desarrollado en Scala/Java sobre la JVM).<br />
+<strong>Explica por qué la arquitectura de actores de Akka/Netty en
+Gatling y la ausencia de GIL en la JVM permiten generar órdenes de
+magnitud más carga en un solo host que Locust.</strong></p>
+</blockquote>
+<hr />
+<h2 id="entregables-y-criterios-de-evaluación">7. Entregables y
+Criterios de Evaluación</h2>
+<p>Cada estudiante entregará en <strong>Aules FP</strong> un archivo
+comprimido <code>Lab01_BDA_Nombre_Apellido.zip</code> con:</p>
+<ol type="1">
+<li><strong>Memoria Técnica en PDF:</strong>
+<ul>
+<li>Tabla de resultados del GIL con capturas de <code>htop</code> y
+explicación teórica.</li>
+<li>Tabla del Generador Masivo (Speedup secuencial vs paralelo
+multi-core).</li>
+<li>Captura de terminal demostrando la persistencia de los 100.000
+registros en MariaDB tras ejecutar <code>docker compose down</code> y
+recrear el contenedor.</li>
+<li>Captura del dashboard de Locust con las gráficas de RPS y tabla de
+percentiles P95/P99.</li>
+<li>Respuesta técnica a la comparativa Locust vs. Gatling.</li>
+</ul></li>
+<li><strong>Código Fuente:</strong> Directorio
+<code>proyecto_compose/</code> completo con los scripts,
+<code>Dockerfile</code>, <code>docker-compose.yml</code> y
+<code>locustfile.py</code>.</li>
+</ol>
+<h3 id="rúbrica-de-calificación-sobre-10-puntos">Rúbrica de Calificación
+(Sobre 10 Puntos):</h3>
+<ul>
+<li><strong>2.0 pts:</strong> Análisis empírico del GIL y diagnóstico de
+uso de cores en <code>htop</code>.</li>
+<li><strong>2.5 pts:</strong> Generador masivo sintético con
+<code>ProcessPoolExecutor</code> y cálculo de speedup.</li>
+<li><strong>2.5 pts:</strong> Configuración correcta del stack Docker
+Compose, límites de recursos y persistencia estricta demostrada.</li>
+<li><strong>2.0 pts:</strong> Ejecución del test de estrés con Locust,
+captura de percentiles y detección del punto de saturación.</li>
+<li><strong>1.0 pto:</strong> Análisis teórico de arquitecturas de
+stress testing (Locust vs Gatling / JVM).</li>
+</ul>
+
+</body>
+</html>

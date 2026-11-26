@@ -1,0 +1,24 @@
+<section id="cod-gil" data-transition="fade" style="background:#1F2A44;color:#F7F5EF;font-family:'Nunito Sans', Arial, sans-serif;padding:96px 110px 120px 110px;display:flex;flex-direction:column;gap:34px"><p style="font-size:24px;font-weight:700;color:#5EEAD4;letter-spacing:2px;text-transform:uppercase;margin:0">4 · El GIL</p><h2 style="font-family:'Domine', Georgia, serif;font-size:54px;font-weight:700;line-height:1.15;margin:0;color:#F7F5EF">Cuatro hilos calculando: no se va más rápido</h2><div style="display:flex;gap:44px;align-items:flex-start"><div style="flex:1.35;min-width:0"><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:22px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#F7F5EF">import sys
+import threading
+import time
+
+def trabajo(n=5_000_000):
+    total = 0
+    for i in range(n):
+        total += i * i
+
+t0 = time.perf_counter()
+for _ in range(4):
+    trabajo()
+print(f&quot;secuencial  {time.perf_counter() - t0:.2f} s&quot;)
+
+t0 = time.perf_counter()
+hilos = [threading.Thread(target=trabajo) for _ in range(4)]
+for h in hilos: h.start()
+for h in hilos: h.join()
+print(f&quot;4 hilos     {time.perf_counter() - t0:.2f} s&quot;)
+print(&quot;GIL activo:&quot;, sys._is_gil_enabled())
+print(f&quot;cambio de turno cada {sys.getswitchinterval() * 1000:.0f} ms&quot;)</pre></div><div style="flex:1;display:flex;flex-direction:column;gap:22px;min-width:0"><p style="font-size:20px;font-weight:700;color:#5EEAD4;letter-spacing:2px;margin:0">SALIDA REAL</p><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:22px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#86EFAC;margin-top:-12px">secuencial  0.63 s
+4 hilos     1.20 s
+GIL activo: True
+cambio de turno cada 5 ms</pre><div style="display:flex;flex-direction:column;gap:14px"><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">El mismo trabajo, repartido en 4 hilos, <b style='color:#FFFFFF'>no va más rápido</b>, y suele ir más lento: solo uno tiene el GIL en cada momento, y cada 5 ms se lo pasan entre ellos; esos cambios de turno son tiempo perdido.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Fichero: <b style='color:#FFFFFF'>ejemplos/04_gil_hilos_no_aceleran.py</b></p></div></div></div><p style="position:absolute;left:110px;bottom:46px;width:1700px;font-size:22px;color:#C9D3E3;margin:0">0 · 4 · El GIL</p></section>

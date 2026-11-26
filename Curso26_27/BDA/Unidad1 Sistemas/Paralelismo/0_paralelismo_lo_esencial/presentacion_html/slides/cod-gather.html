@@ -1,0 +1,14 @@
+<section id="cod-gather" data-transition="fade" style="background:#1F2A44;color:#F7F5EF;font-family:'Nunito Sans', Arial, sans-serif;padding:96px 110px 120px 110px;display:flex;flex-direction:column;gap:34px"><p style="font-size:24px;font-weight:700;color:#5EEAD4;letter-spacing:2px;text-transform:uppercase;margin:0">8 · asyncio</p><h2 style="font-family:'Domine', Georgia, serif;font-size:54px;font-weight:700;line-height:1.15;margin:0;color:#F7F5EF">1.000 descargas en un segundo</h2><div style="display:flex;gap:44px;align-items:flex-start"><div style="flex:1.35;min-width:0"><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:24px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#F7F5EF">import asyncio
+import time
+
+async def descargar(url):
+    await asyncio.sleep(1)               # cedo el turno mientras espero
+    return f&quot;ok {url}&quot;
+
+async def main():
+    urls = [f&quot;web{i}.com&quot; for i in range(1000)]
+    t0 = time.perf_counter()
+    resultados = await asyncio.gather(*(descargar(u) for u in urls))
+    print(len(resultados), f&quot;descargas en {time.perf_counter() - t0:.2f} s&quot;)
+
+asyncio.run(main())                      # arranca el bucle de eventos</pre></div><div style="flex:1;display:flex;flex-direction:column;gap:22px;min-width:0"><p style="font-size:20px;font-weight:700;color:#5EEAD4;letter-spacing:2px;margin:0">SALIDA REAL</p><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:24px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#86EFAC;margin-top:-12px">1000 descargas en 1.01 s</pre><div style="display:flex;flex-direction:column;gap:14px"><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>asyncio.gather()</b> lanza todas las corrutinas y espera a que acaben todas.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>asyncio.run()</b> arranca el bucle; se llama una vez, al principio.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">1.000 hilos también lo harían, pero gastando mucha más memoria.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Fichero: <b style='color:#FFFFFF'>ejemplos/13_asyncio_gather.py</b></p></div></div></div><p style="position:absolute;left:110px;bottom:46px;width:1700px;font-size:22px;color:#C9D3E3;margin:0">0 · 8 · asyncio</p></section>

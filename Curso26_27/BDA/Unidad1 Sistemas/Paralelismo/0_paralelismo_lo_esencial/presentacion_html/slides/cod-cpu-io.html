@@ -1,0 +1,15 @@
+<section id="cod-cpu-io" data-transition="fade" style="background:#1F2A44;color:#F7F5EF;font-family:'Nunito Sans', Arial, sans-serif;padding:96px 110px 120px 110px;display:flex;flex-direction:column;gap:34px"><p style="font-size:24px;font-weight:700;color:#5EEAD4;letter-spacing:2px;text-transform:uppercase;margin:0">3 · CPU frente a espera</p><h2 style="font-family:'Domine', Georgia, serif;font-size:54px;font-weight:700;line-height:1.15;margin:0;color:#F7F5EF">Medirlo en vez de adivinarlo</h2><div style="display:flex;gap:44px;align-items:flex-start"><div style="flex:1.35;min-width:0"><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:24px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#F7F5EF">import time
+
+def calcular():                    # CPU-bound
+    return sum(i * i for i in range(10_000_000))
+
+def esperar():                     # I/O-bound: simula la red
+    time.sleep(1)
+
+for tarea in (calcular, esperar):
+    t0, c0 = time.perf_counter(), time.process_time()
+    tarea()
+    reloj = time.perf_counter() - t0
+    cpu = time.process_time() - c0
+    print(f&quot;{tarea.__name__:9} reloj {reloj:.2f} s · CPU {cpu:.2f} s&quot;)</pre></div><div style="flex:1;display:flex;flex-direction:column;gap:22px;min-width:0"><p style="font-size:20px;font-weight:700;color:#5EEAD4;letter-spacing:2px;margin:0">SALIDA REAL</p><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:24px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#86EFAC;margin-top:-12px">calcular  reloj 0.35 s · CPU 0.35 s
+esperar   reloj 1.00 s · CPU 0.00 s</pre><div style="display:flex;flex-direction:column;gap:14px"><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>perf_counter()</b>: el reloj de la pared.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>process_time()</b>: el tiempo que la CPU ha trabajado para nosotros.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>esperar</b> tarda 1 s, pero la CPU no hace casi nada: está libre para otra tarea.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Fichero: <b style='color:#FFFFFF'>ejemplos/03_calcula_o_espera.py</b></p></div></div></div><p style="position:absolute;left:110px;bottom:46px;width:1700px;font-size:22px;color:#C9D3E3;margin:0">0 · 3 · CPU frente a espera</p></section>

@@ -1,0 +1,19 @@
+<section id="cod-threading" data-transition="fade" style="background:#1F2A44;color:#F7F5EF;font-family:'Nunito Sans', Arial, sans-serif;padding:96px 110px 120px 110px;display:flex;flex-direction:column;gap:34px"><p style="font-size:24px;font-weight:700;color:#5EEAD4;letter-spacing:2px;text-transform:uppercase;margin:0">5 · threading</p><h2 style="font-family:'Domine', Georgia, serif;font-size:54px;font-weight:700;line-height:1.15;margin:0;color:#F7F5EF">10 descargas: de 10 segundos a 1</h2><div style="display:flex;gap:44px;align-items:flex-start"><div style="flex:1.35;min-width:0"><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:22px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#F7F5EF">import threading
+import time
+
+def descargar(url):
+    time.sleep(1)                       # esperando a la red
+
+urls = [f&quot;web{i}.com&quot; for i in range(10)]
+
+t0 = time.perf_counter()
+for u in urls:
+    descargar(u)
+print(f&quot;una tras otra: {time.perf_counter() - t0:.2f} s&quot;)
+
+t0 = time.perf_counter()
+hilos = [threading.Thread(target=descargar, args=(u,)) for u in urls]
+for h in hilos: h.start()
+for h in hilos: h.join()
+print(f&quot;con 10 hilos:  {time.perf_counter() - t0:.2f} s&quot;)</pre></div><div style="flex:1;display:flex;flex-direction:column;gap:22px;min-width:0"><p style="font-size:20px;font-weight:700;color:#5EEAD4;letter-spacing:2px;margin:0">SALIDA REAL</p><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:22px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#86EFAC;margin-top:-12px">una tras otra: 10.00 s
+con 10 hilos:  1.00 s</pre><div style="display:flex;flex-direction:column;gap:14px"><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Aquí los hilos <b style='color:#FFFFFF'>sí</b> ayudan: mientras uno espera, suelta el GIL y otro arranca su espera.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>args=(u,)</b> pasa los argumentos (es una tupla: ojo con la coma).</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Fichero: <b style='color:#FFFFFF'>ejemplos/05_hilos_para_esperar.py</b></p></div></div></div><p style="position:absolute;left:110px;bottom:46px;width:1700px;font-size:22px;color:#C9D3E3;margin:0">0 · 5 · threading</p></section>

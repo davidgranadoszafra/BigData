@@ -1,0 +1,16 @@
+<section id="cod-hilos" data-transition="fade" style="background:#1F2A44;color:#F7F5EF;font-family:'Nunito Sans', Arial, sans-serif;padding:96px 110px 120px 110px;display:flex;flex-direction:column;gap:34px"><p style="font-size:24px;font-weight:700;color:#5EEAD4;letter-spacing:2px;text-transform:uppercase;margin:0">2 · Procesos e hilos</p><h2 style="font-family:'Domine', Georgia, serif;font-size:54px;font-weight:700;line-height:1.15;margin:0;color:#F7F5EF">Tres hilos: el mismo proceso</h2><div style="display:flex;gap:44px;align-items:flex-start"><div style="flex:1.35;min-width:0"><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:24px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#F7F5EF">import html
+import os
+import threading
+
+def quien_soy():
+    print(f&quot;proceso {os.getpid()} · {threading.current_thread().name}&quot;)
+
+quien_soy()                                   # el hilo principal
+hilos = [threading.Thread(target=quien_soy) for _ in range(3)]
+for h in hilos:
+    h.start()                                 # arranca el hilo
+for h in hilos:
+    h.join()                                  # espera a que termine</pre></div><div style="flex:1;display:flex;flex-direction:column;gap:22px;min-width:0"><p style="font-size:20px;font-weight:700;color:#5EEAD4;letter-spacing:2px;margin:0">SALIDA REAL</p><pre style="margin:0;background:#0F172A;font-family:'IBM Plex Mono', Menlo, Consolas, monospace;font-size:24px;line-height:1.4;padding:24px 30px;border-radius:12px;white-space:pre-wrap;box-shadow:none;width:auto;color:#86EFAC;margin-top:-12px">proceso 2028170 · MainThread
+proceso 2028170 · Thread-1 (quien_soy)
+proceso 2028170 · Thread-2 (quien_soy)
+proceso 2028170 · Thread-3 (quien_soy)</pre><div style="display:flex;flex-direction:column;gap:14px"><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Los cuatro dan el <b style='color:#FFFFFF'>mismo PID</b> (identificador de proceso): son cuatro hilos de un mismo proceso.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0"><b style='color:#FFFFFF'>start()</b> lanza; <b style='color:#FFFFFF'>join()</b> espera a que acabe.</p><p style="font-size:26px;color:#C9D3E3;line-height:1.5;margin:0">Fichero: <b style='color:#FFFFFF'>ejemplos/01_hilos_mismo_proceso.py</b></p></div></div></div><p style="position:absolute;left:110px;bottom:46px;width:1700px;font-size:22px;color:#C9D3E3;margin:0">0 · 2 · Procesos e hilos</p></section>

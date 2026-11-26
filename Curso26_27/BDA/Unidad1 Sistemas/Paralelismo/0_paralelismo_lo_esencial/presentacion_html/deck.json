@@ -1,0 +1,61 @@
+{
+  "v": 4,
+  "title": "Paralelismo en Python — lo esencial",
+  "cover": "portada",
+  "order": [
+    "portada",
+    "plan",
+    "sec-1",
+    "definiciones",
+    "dos-ideas",
+    "preg-1",
+    "sec-2",
+    "proc-hilo",
+    "cod-hilos",
+    "cod-procesos",
+    "sec-3",
+    "cpu-io",
+    "cod-cpu-io",
+    "preg-3",
+    "sec-4",
+    "gil-que",
+    "cod-gil",
+    "cod-matriz",
+    "gil-consec",
+    "sec-5",
+    "cod-threading",
+    "cod-carrera",
+    "cod-lock",
+    "sec-6",
+    "cod-pool",
+    "cod-memoria",
+    "cod-queue",
+    "mp-reglas",
+    "sec-7",
+    "cod-futures-map",
+    "cod-futures-submit",
+    "futures-cuando",
+    "sec-8",
+    "async-que",
+    "cod-gather",
+    "cod-bloquear",
+    "hilos-o-async",
+    "cod-hilos-ganan",
+    "sec-9",
+    "tabla",
+    "decidir",
+    "errores",
+    "ampliar",
+    "final"
+  ],
+  "faces": {
+    "domine": {
+      "family": "Domine",
+      "href": "https://fonts.googleapis.com/css2?family=Domine:wght@400..700&display=swap"
+    },
+    "nunito-sans": {
+      "family": "Nunito Sans",
+      "href": "https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&display=swap"
+    }
+  }
+}
